@@ -2,13 +2,14 @@ import AppKit
 import Foundation
 
 @MainActor
-public final class ClipboardPanelController: NSWindowController {
+public final class ClipboardPanelController: NSWindowController, NSWindowDelegate {
     public var onItemChosen: ((ClipboardItem) -> Void)?
     public var onClearAll: (() -> Void)?
 
     private let contentController: ClipboardPanelContentViewController
     private let positioner: PanelPositioning
     private let panelSize = NSSize(width: 420, height: 470)
+    private var isPanelPresented = false
 
     public init(
         historyStore: ClipboardHistoryStore,
@@ -36,6 +37,7 @@ public final class ClipboardPanelController: NSWindowController {
 
         super.init(window: panel)
 
+        panel.delegate = self
         panel.contentViewController = contentController
         contentController.onConfirmSelection = { [weak self] item in
             self?.onItemChosen?(item)
@@ -57,9 +59,7 @@ public final class ClipboardPanelController: NSWindowController {
     }
 
     public func togglePanel() {
-        guard let panel = window else { return }
-
-        if panel.isVisible {
+        if isPanelPresented {
             hidePanel()
         } else {
             showPanel()
@@ -74,11 +74,21 @@ public final class ClipboardPanelController: NSWindowController {
 
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
+        isPanelPresented = true
         contentController.prepareForPresentation()
     }
 
     public func hidePanel() {
+        isPanelPresented = false
         window?.orderOut(nil)
+    }
+
+    public func windowDidResignKey(_ notification: Notification) {
+        isPanelPresented = false
+    }
+
+    public func windowWillClose(_ notification: Notification) {
+        isPanelPresented = false
     }
 }
 
