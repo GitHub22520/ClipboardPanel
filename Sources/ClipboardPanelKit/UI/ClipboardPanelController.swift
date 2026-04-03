@@ -1,0 +1,101 @@
+import AppKit
+import Foundation
+
+@MainActor
+public final class ClipboardPanelController: NSWindowController {
+    public var onItemChosen: ((ClipboardItem) -> Void)?
+    public var onClearAll: (() -> Void)?
+
+    private let contentController: ClipboardPanelContentViewController
+    private let positioner: PanelPositioning
+    private let panelSize = NSSize(width: 420, height: 470)
+
+    public init(
+        historyStore: ClipboardHistoryStore,
+        positioner: PanelPositioning
+    ) {
+        self.contentController = ClipboardPanelContentViewController(historyStore: historyStore)
+        self.positioner = positioner
+
+        let panel = ClipboardFloatingPanel(
+            contentRect: NSRect(origin: .zero, size: panelSize),
+            styleMask: [.titled, .fullSizeContentView, .utilityWindow],
+            backing: .buffered,
+            defer: false
+        )
+
+        panel.isReleasedWhenClosed = false
+        panel.isFloatingPanel = true
+        panel.level = .statusBar
+        panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        panel.hidesOnDeactivate = true
+        panel.titleVisibility = .hidden
+        panel.titlebarAppearsTransparent = true
+        panel.standardWindowButton(.zoomButton)?.isHidden = true
+        panel.standardWindowButton(.miniaturizeButton)?.isHidden = true
+
+        super.init(window: panel)
+
+        panel.contentViewController = contentController
+        contentController.onConfirmSelection = { [weak self] item in
+            self?.onItemChosen?(item)
+            self?.hidePanel()
+        }
+        contentController.onClearAll = { [weak self] in
+            self?.onClearAll?()
+        }
+        contentController.onCancel = { [weak self] in
+            self?.hidePanel()
+        }
+        panel.onCancelRequest = { [weak self] in
+            self?.hidePanel()
+        }
+    }
+
+    required init?(coder: NSCoder) {
+        return nil
+    }
+
+    public func togglePanel() {
+        guard let panel = window else { return }
+
+        if panel.isVisible {
+            hidePanel()
+        } else {
+            showPanel()
+        }
+    }
+
+    public func showPanel() {
+        guard let panel = window else { return }
+
+        let frame = positioner.frame(for: panelSize, near: NSEvent.mouseLocation)
+        panel.setFrame(frame, display: false)
+
+        NSApp.activate(ignoringOtherApps: true)
+        panel.makeKeyAndOrderFront(nil)
+        contentController.prepareForPresentation()
+    }
+
+    public func hidePanel() {
+        window?.orderOut(nil)
+    }
+}
+
+@MainActor
+private final class ClipboardFloatingPanel: NSPanel {
+    var onCancelRequest: (() -> Void)?
+
+    override func cancelOperation(_ sender: Any?) {
+        onCancelRequest?()
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if event.keyCode == 53 {
+            onCancelRequest?()
+            return
+        }
+
+        super.keyDown(with: event)
+    }
+}

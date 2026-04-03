@@ -1,0 +1,99 @@
+import AppKit
+import ClipboardPanelKit
+import Combine
+import Foundation
+
+@MainActor
+public final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var settingsStore: AppSettingsStore!
+    private var historyStore: ClipboardHistoryStore!
+    private var pasteboardService: PasteboardService!
+    private var clipboardMonitor: ClipboardMonitor!
+    private var hotKeyManager: GlobalHotKeyManager!
+    private var panelController: ClipboardPanelController!
+    private var settingsWindowController: SettingsWindowController!
+    private var statusItemController: StatusItemController!
+    private var cancellables = Set<AnyCancellable>()
+
+    public func applicationDidFinishLaunching(_ notification: Notification) {
+        settingsStore = AppSettingsStore()
+        historyStore = ClipboardHistoryStore(initialLimit: settingsStore.maxHistoryItems)
+        pasteboardService = PasteboardService()
+        clipboardMonitor = ClipboardMonitor(
+            provider: pasteboardService,
+            historyStore: historyStore,
+            settingsStore: settingsStore
+        )
+        hotKeyManager = GlobalHotKeyManager(hotKey: settingsStore.hotKey)
+        panelController = ClipboardPanelController(
+            historyStore: historyStore,
+            positioner: PanelPositioner()
+        )
+        settingsWindowController = SettingsWindowController(
+            settingsStore: settingsStore,
+            onClearHistory: { [weak self] in self?.historyStore.clear() }
+        )
+        statusItemController = StatusItemController()
+
+        wireActions()
+        bindSettings()
+
+        if let initialItem = pasteboardService.captureCurrentItem(mode: settingsStore.captureMode) {
+            historyStore.add(initialItem)
+        }
+
+        clipboardMonitor.start()
+        hotKeyManager.start()
+    }
+
+    public func applicationWillTerminate(_ notification: Notification) {
+        hotKeyManager.stop()
+        clipboardMonitor.stop()
+    }
+
+    private func wireActions() {
+        hotKeyManager.onHotKeyPressed = { [weak self] in
+            self?.panelController.togglePanel()
+        }
+
+        hotKeyManager.onRegistrationFallback = { [weak self] fallback in
+            self?.settingsStore.hotKey = fallback
+        }
+
+        panelController.onItemChosen = { [weak self] item in
+            self?.pasteboardService.write(item)
+        }
+
+        panelController.onClearAll = { [weak self] in
+            self?.historyStore.clear()
+        }
+
+        statusItemController.onShowPanel = { [weak self] in
+            self?.panelController.showPanel()
+        }
+
+        statusItemController.onOpenSettings = { [weak self] in
+            self?.settingsWindowController.present()
+        }
+
+        statusItemController.onQuit = {
+            NSApp.terminate(nil)
+        }
+    }
+
+    private func bindSettings() {
+        settingsStore.$maxHistoryItems
+            .removeDuplicates()
+            .sink { [weak self] limit in
+                self?.historyStore.updateLimit(limit)
+            }
+            .store(in: &cancellables)
+
+        settingsStore.$hotKey
+            .removeDuplicates()
+            .sink { [weak self] hotKey in
+                self?.hotKeyManager.update(hotKey: hotKey)
+            }
+            .store(in: &cancellables)
+    }
+}

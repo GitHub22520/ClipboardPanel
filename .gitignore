@@ -1,0 +1,35 @@
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# Xcode
+DerivedData/
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+*.xcuserstate
+
+# macOS
+.DS_Store
+
+# Local workspace-only folders
+.home/
+
+# Build / release artifacts
+*.app
+*.dmg
+*.pkg
+*.zip
+*.ipa
+
+# Logs and temp files
+*.log
+.cache/
+tmp/
+
+# Signing and secrets
+*.p12
+*.p8
+*.cer
+*.mobileprovision
+.env
+.env.*

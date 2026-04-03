@@ -1,0 +1,229 @@
+import SwiftUI
+
+public struct SettingsView: View {
+    private enum SettingsTab: String, CaseIterable, Identifiable {
+        case general
+        case hotKey
+        case maintenance
+
+        var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .general:
+                return "基础设置"
+            case .hotKey:
+                return "全局热键"
+            case .maintenance:
+                return "维护"
+            }
+        }
+
+        var symbolName: String {
+            switch self {
+            case .general:
+                return "slider.horizontal.3"
+            case .hotKey:
+                return "keyboard"
+            case .maintenance:
+                return "trash"
+            }
+        }
+    }
+
+    @ObservedObject private var settingsStore: AppSettingsStore
+    @State private var selectedTab: SettingsTab = .general
+    private let onClearHistory: () -> Void
+
+    public init(
+        settingsStore: AppSettingsStore,
+        onClearHistory: @escaping () -> Void
+    ) {
+        self.settingsStore = settingsStore
+        self.onClearHistory = onClearHistory
+    }
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            tabBar
+
+            Divider()
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    contentView
+                    Spacer(minLength: 0)
+                }
+                .padding(24)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+            .background(Color(nsColor: .windowBackgroundColor))
+        }
+        .frame(minWidth: 560, minHeight: 380)
+        .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    private var tabBar: some View {
+        HStack(spacing: 12) {
+            ForEach(SettingsTab.allCases) { tab in
+                Button {
+                    selectedTab = tab
+                } label: {
+                    VStack(spacing: 8) {
+                        Image(systemName: tab.symbolName)
+                            .font(.system(size: 18, weight: .semibold))
+                        Text(tab.title)
+                            .font(.system(size: 12, weight: .medium))
+                    }
+                    .foregroundStyle(selectedTab == tab ? Color.accentColor : Color.secondary)
+                    .frame(width: 88, height: 64)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(selectedTab == tab ? Color.accentColor.opacity(0.12) : Color.clear)
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(nsColor: .controlBackgroundColor))
+    }
+
+    @ViewBuilder
+    private var contentView: some View {
+        switch selectedTab {
+        case .general:
+            generalSettingsView
+        case .hotKey:
+            hotKeySettingsView
+        case .maintenance:
+            maintenanceSettingsView
+        }
+    }
+
+    private var generalSettingsView: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            settingsCard(title: "基础设置", description: "控制历史条数和剪切板内容的保存策略。") {
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack(alignment: .center, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("历史条数")
+                                .font(.system(size: 14, weight: .medium))
+                            Text("当前保存最近 \(settingsStore.maxHistoryItems) 条")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        Spacer()
+
+                        TextField(
+                            "历史条数",
+                            value: $settingsStore.maxHistoryItems,
+                            format: .number
+                        )
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 84)
+
+                        Stepper(
+                            "",
+                            value: $settingsStore.maxHistoryItems,
+                            in: AppSettingsStore.minimumHistoryCount...AppSettingsStore.maximumHistoryCount
+                        )
+                        .labelsHidden()
+                    }
+
+                    HStack(spacing: 8) {
+                        Text("允许范围")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Text("\(AppSettingsStore.minimumHistoryCount) - \(AppSettingsStore.maximumHistoryCount)")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Divider()
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("保存模式")
+                            .font(.system(size: 14, weight: .medium))
+                        Picker("保存模式", selection: $settingsStore.captureMode) {
+                            ForEach(ClipboardCaptureMode.allCases) { mode in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(mode.title)
+                                    Text(mode.detail)
+                                }
+                                .tag(mode)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.radioGroup)
+                    }
+                }
+            }
+        }
+    }
+
+    private var hotKeySettingsView: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            settingsCard(title: "全局热键", description: "修改呼出剪切板面板的快捷键。设置后会立即生效。") {
+                VStack(alignment: .leading, spacing: 12) {
+                    HotKeyRecorderView(hotKey: $settingsStore.hotKey)
+
+                    Divider()
+
+                    HStack {
+                        Text("当前快捷键")
+                            .font(.system(size: 14, weight: .medium))
+                        Spacer()
+                        Text(settingsStore.hotKeyDisplayString)
+                            .font(.system(size: 15, weight: .semibold, design: .rounded))
+                            .foregroundStyle(Color.accentColor)
+                    }
+                }
+            }
+        }
+    }
+
+    private var maintenanceSettingsView: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            settingsCard(title: "维护", description: "对当前应用保存的剪切历史执行清理或恢复默认设置。") {
+                VStack(alignment: .leading, spacing: 12) {
+                    Button("清空历史") {
+                        onClearHistory()
+                    }
+                    .buttonStyle(.borderedProminent)
+
+                    Button("恢复默认设置") {
+                        settingsStore.reset()
+                    }
+                    .buttonStyle(.bordered)
+                }
+            }
+        }
+    }
+
+    private func settingsCard<Content: View>(
+        title: String,
+        description: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(title)
+                .font(.system(size: 16, weight: .semibold))
+
+            Text(description)
+                .font(.system(size: 13))
+                .foregroundStyle(.secondary)
+
+            content()
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color(nsColor: .controlBackgroundColor))
+        )
+    }
+}
