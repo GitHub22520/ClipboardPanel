@@ -15,6 +15,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItemController: StatusItemController!
     private var singleInstanceController: SingleInstanceController!
     private let sensitiveContentEvaluator = SensitiveContentEvaluator()
+    private var panelAnchorResolver: PanelAnchorResolver!
     private var cancellables = Set<AnyCancellable>()
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
@@ -25,6 +26,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         settingsStore = AppSettingsStore()
+        panelAnchorResolver = PanelAnchorResolver(settingsStore: settingsStore)
         historyStore = ClipboardHistoryStore(
             storageMode: settingsStore.storageMode,
             retentionPolicy: settingsStore.retentionPolicy,
@@ -40,10 +42,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         hotKeyManager = GlobalHotKeyManager(hotKey: settingsStore.hotKey)
         panelController = ClipboardPanelController(
             historyStore: historyStore,
-            positioner: PanelPositioner()
+            positioner: PanelPositioner(),
+            anchorResolver: panelAnchorResolver
         )
         settingsWindowController = SettingsWindowController(
             settingsStore: settingsStore,
+            anchorResolver: panelAnchorResolver,
             onClearHistory: { [weak self] in self?.historyStore.clear() }
         )
         statusItemController = StatusItemController()

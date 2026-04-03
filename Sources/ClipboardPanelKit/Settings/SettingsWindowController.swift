@@ -5,9 +5,14 @@ import SwiftUI
 public final class SettingsWindowController: NSWindowController {
     public init(
         settingsStore: AppSettingsStore,
+        anchorResolver: PanelAnchorResolving,
         onClearHistory: @escaping () -> Void
     ) {
-        let rootView = SettingsView(settingsStore: settingsStore, onClearHistory: {})
+        let rootView = SettingsView(
+            settingsStore: settingsStore,
+            anchorResolver: anchorResolver,
+            onClearHistory: {}
+        )
         let contentController = NSHostingController(rootView: rootView)
 
         let window = NSWindow(contentViewController: contentController)
@@ -22,6 +27,7 @@ public final class SettingsWindowController: NSWindowController {
 
         contentController.rootView = SettingsView(
             settingsStore: settingsStore,
+            anchorResolver: anchorResolver,
             onClearHistory: { [weak self] in
                 self?.confirmClearHistory(onConfirm: onClearHistory)
             }

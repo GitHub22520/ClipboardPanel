@@ -37,14 +37,17 @@ public struct SettingsView: View {
     }
 
     @ObservedObject private var settingsStore: AppSettingsStore
+    private let anchorResolver: PanelAnchorResolving
     @State private var selectedTab: SettingsTab = .general
     private let onClearHistory: () -> Void
 
     public init(
         settingsStore: AppSettingsStore,
+        anchorResolver: PanelAnchorResolving,
         onClearHistory: @escaping () -> Void
     ) {
         self.settingsStore = settingsStore
+        self.anchorResolver = anchorResolver
         self.onClearHistory = onClearHistory
     }
 
@@ -166,6 +169,32 @@ public struct SettingsView: View {
                         }
                         .labelsHidden()
                         .pickerStyle(.radioGroup)
+                    }
+
+                    Divider()
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("面板出现位置")
+                            .font(.system(size: 14, weight: .medium))
+                        Picker("面板出现位置", selection: $settingsStore.panelAnchorMode) {
+                            ForEach(PanelPresentationAnchorMode.allCases) { mode in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(mode.title)
+                                    Text(mode.detail)
+                                }
+                                .tag(mode)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.radioGroup)
+
+                        if settingsStore.panelAnchorMode == .textInsertionPoint {
+                            Text(anchorResolver.canReadTextInsertionPoint
+                                 ? "已获得辅助功能权限，面板会优先跟随当前文本插入点。"
+                                 : "当前未获得辅助功能权限，无法读取文本插入点位置。此模式会自动回退到鼠标位置。你可以在“系统设置 > 隐私与安全性 > 辅助功能”中为本应用授权。")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
             }

@@ -39,6 +39,10 @@ public final class AppSettingsStore: ObservableObject {
         didSet { persist() }
     }
 
+    @Published public var panelAnchorMode: PanelPresentationAnchorMode {
+        didSet { persist() }
+    }
+
     public var hotKeyDisplayString: String {
         hotKey.displayString
     }
@@ -50,6 +54,7 @@ public final class AppSettingsStore: ObservableObject {
     private let storageModeKey = "settings.storageMode"
     private let retentionPolicyKey = "settings.retentionPolicy"
     private let filtersSensitiveTextKey = "settings.filtersSensitiveText"
+    private let panelAnchorModeKey = "settings.panelAnchorMode"
 
     public init(
         defaults: UserDefaults = .standard
@@ -100,6 +105,15 @@ public final class AppSettingsStore: ObservableObject {
         } else {
             self.filtersSensitiveText = true
         }
+
+        if
+            let rawValue = defaults.string(forKey: panelAnchorModeKey),
+            let panelAnchorMode = PanelPresentationAnchorMode(rawValue: rawValue)
+        {
+            self.panelAnchorMode = panelAnchorMode
+        } else {
+            self.panelAnchorMode = .mousePointer
+        }
     }
 
     public func reset() {
@@ -109,6 +123,7 @@ public final class AppSettingsStore: ObservableObject {
         storageMode = .persistent
         retentionPolicy = .never
         filtersSensitiveText = true
+        panelAnchorMode = .mousePointer
     }
 
     private func persist() {
@@ -118,6 +133,7 @@ public final class AppSettingsStore: ObservableObject {
         defaults.set(storageMode.rawValue, forKey: storageModeKey)
         defaults.set(retentionPolicy.rawValue, forKey: retentionPolicyKey)
         defaults.set(filtersSensitiveText, forKey: filtersSensitiveTextKey)
+        defaults.set(panelAnchorMode.rawValue, forKey: panelAnchorModeKey)
     }
 
     private static func clamp(_ value: Int) -> Int {

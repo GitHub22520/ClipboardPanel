@@ -7,6 +7,12 @@ public protocol ClipboardHistoryPersisting {
 }
 
 @MainActor
+public protocol PanelAnchorResolving {
+    func preferredAnchorPoint(fallbackMouseLocation: NSPoint) -> NSPoint
+    var canReadTextInsertionPoint: Bool { get }
+}
+
+@MainActor
 public protocol ClipboardProviding: AnyObject {
     func captureCurrentItem(mode: ClipboardCaptureMode) -> ClipboardItem?
     func write(_ item: ClipboardItem)

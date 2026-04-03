@@ -8,15 +8,18 @@ public final class ClipboardPanelController: NSWindowController, NSWindowDelegat
 
     private let contentController: ClipboardPanelContentViewController
     private let positioner: PanelPositioning
+    private let anchorResolver: PanelAnchorResolving
     private let panelSize = NSSize(width: 420, height: 470)
     private var isPanelPresented = false
 
     public init(
         historyStore: ClipboardHistoryStore,
-        positioner: PanelPositioning
+        positioner: PanelPositioning,
+        anchorResolver: PanelAnchorResolving
     ) {
         self.contentController = ClipboardPanelContentViewController(historyStore: historyStore)
         self.positioner = positioner
+        self.anchorResolver = anchorResolver
 
         let panel = ClipboardFloatingPanel(
             contentRect: NSRect(origin: .zero, size: panelSize),
@@ -29,7 +32,7 @@ public final class ClipboardPanelController: NSWindowController, NSWindowDelegat
         panel.isFloatingPanel = true
         panel.level = .statusBar
         panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
-        panel.hidesOnDeactivate = true
+        panel.hidesOnDeactivate = false
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
         panel.standardWindowButton(.zoomButton)?.isHidden = true
@@ -69,22 +72,27 @@ public final class ClipboardPanelController: NSWindowController, NSWindowDelegat
     public func showPanel() {
         guard let panel = window else { return }
 
-        let frame = positioner.frame(for: panelSize, near: NSEvent.mouseLocation)
+        panel.alphaValue = 0
+
+        let anchorPoint = anchorResolver.preferredAnchorPoint(fallbackMouseLocation: NSEvent.mouseLocation)
+        let frame = positioner.frame(for: panelSize, near: anchorPoint)
         panel.setFrame(frame, display: false)
 
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
+        panel.alphaValue = 1
         isPanelPresented = true
         contentController.prepareForPresentation()
     }
 
     public func hidePanel() {
         isPanelPresented = false
+        window?.alphaValue = 0
         window?.orderOut(nil)
     }
 
     public func windowDidResignKey(_ notification: Notification) {
-        isPanelPresented = false
+        hidePanel()
     }
 
     public func windowWillClose(_ notification: Notification) {
