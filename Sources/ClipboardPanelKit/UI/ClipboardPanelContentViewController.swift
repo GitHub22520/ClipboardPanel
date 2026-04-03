@@ -40,7 +40,11 @@ public final class ClipboardPanelContentViewController: NSViewController, NSTabl
     }
 
     public override func loadView() {
-        view = NSView(frame: NSRect(x: 0, y: 0, width: 360, height: 420))
+        let rootView = AppearanceAwarePanelView(frame: NSRect(x: 0, y: 0, width: 360, height: 420))
+        rootView.onAppearanceChanged = { [weak self] in
+            self?.refreshAppearance()
+        }
+        view = rootView
         buildView()
         bind()
     }
@@ -56,6 +60,7 @@ public final class ClipboardPanelContentViewController: NSViewController, NSTabl
     }
 
     public func prepareForPresentation() {
+        refreshAppearance()
         searchField.stringValue = ""
         applyFilter(preservingSelection: nil)
         if filteredItems.isEmpty {
@@ -75,6 +80,24 @@ public final class ClipboardPanelContentViewController: NSViewController, NSTabl
 
     public func reloadData() {
         applyFilter(preservingSelection: selectedItemID())
+    }
+
+    public func refreshAppearance() {
+        applyAppearance()
+        searchField.needsDisplay = true
+        clearButton.needsDisplay = true
+        footerSeparator.needsDisplay = true
+        for row in 0..<tableView.numberOfRows {
+            if let cell = tableView.view(atColumn: 0, row: row, makeIfNecessary: false) as? ClipboardItemCellView {
+                cell.needsDisplay = true
+            }
+        }
+        tableView.enumerateAvailableRowViews { rowView, _ in
+            rowView.needsDisplay = true
+        }
+        tableView.needsDisplay = true
+        scrollView.needsDisplay = true
+        view.needsDisplay = true
     }
 
     public func numberOfRows(in tableView: NSTableView) -> Int {
@@ -110,11 +133,8 @@ public final class ClipboardPanelContentViewController: NSViewController, NSTabl
 
     private func buildView() {
         view.wantsLayer = true
-        view.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
-
         titleLabel.font = .systemFont(ofSize: 14, weight: .semibold)
         subtitleLabel.font = .systemFont(ofSize: 11)
-        subtitleLabel.textColor = .secondaryLabelColor
 
         searchField.translatesAutoresizingMaskIntoConstraints = false
         searchField.placeholderString = "搜索剪切历史"
@@ -139,7 +159,6 @@ public final class ClipboardPanelContentViewController: NSViewController, NSTabl
         clearButton.bezelStyle = .rounded
         clearButton.controlSize = .large
         clearButton.font = .systemFont(ofSize: 13, weight: .semibold)
-        clearButton.contentTintColor = .white
         clearButton.title = "全部清除"
         clearButton.target = self
         clearButton.action = #selector(handleClearAll)
@@ -208,6 +227,7 @@ public final class ClipboardPanelContentViewController: NSViewController, NSTabl
             clearButton.heightAnchor.constraint(equalToConstant: 34)
         ])
 
+        applyAppearance()
         reloadData()
     }
 
@@ -407,6 +427,40 @@ public final class ClipboardPanelContentViewController: NSViewController, NSTabl
         previewAnchorView = nil
         isPointerInsidePreview = false
     }
+
+    private func applyAppearance() {
+        titleLabel.textColor = .labelColor
+        subtitleLabel.textColor = .secondaryLabelColor
+        emptyLabel.textColor = .secondaryLabelColor
+        clearButton.contentTintColor = .labelColor
+    }
+}
+
+@MainActor
+private final class AppearanceAwarePanelView: NSView {
+    var onAppearanceChanged: (() -> Void)?
+
+    override var wantsUpdateLayer: Bool { true }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        needsDisplay = true
+    }
+
+    override func updateLayer() {
+        guard let layer else { return }
+        var backgroundColor = NSColor.windowBackgroundColor.cgColor
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            backgroundColor = NSColor.windowBackgroundColor.cgColor
+        }
+        layer.backgroundColor = backgroundColor
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
+        onAppearanceChanged?()
+    }
 }
 
 @MainActor
@@ -458,6 +512,11 @@ private final class ClipboardTableView: NSTableView {
 private final class PanelSearchField: NSSearchField {
     var onMoveDown: (() -> Void)?
     var onCancelSearch: (() -> Void)?
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
+    }
 
     override func keyDown(with event: NSEvent) {
         switch event.keyCode {

@@ -39,9 +39,18 @@ public final class SettingsWindowController: NSWindowController {
     }
 
     public func present() {
+        refreshAppearance()
         window?.center()
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    public func refreshAppearance(appearance: NSAppearance? = nil) {
+        let resolvedAppearance = appearance ?? SystemAppearanceResolver.currentAppearance()
+        window?.appearance = resolvedAppearance
+        window?.backgroundColor = .windowBackgroundColor
+        window?.invalidateShadow()
+        window?.displayIfNeeded()
     }
 
     private func confirmClearHistory(onConfirm: @escaping () -> Void) {

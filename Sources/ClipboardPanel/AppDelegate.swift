@@ -17,6 +17,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private let sensitiveContentEvaluator = SensitiveContentEvaluator()
     private var panelAnchorResolver: PanelAnchorResolver!
     private var cancellables = Set<AnyCancellable>()
+    private var appearanceDidBecomeActiveObserver: NSObjectProtocol?
+    private var appearanceThemeObserver: NSObjectProtocol?
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
         singleInstanceController = SingleInstanceController()
@@ -58,6 +60,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
         wireActions()
         bindSettings()
+        bindAppearanceChanges()
 
         if
             let initialItem = pasteboardService.captureCurrentItem(mode: settingsStore.captureMode),
@@ -77,6 +80,14 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         hotKeyManager.stop()
         clipboardMonitor.stop()
         singleInstanceController.stop()
+
+        if let appearanceDidBecomeActiveObserver {
+            NotificationCenter.default.removeObserver(appearanceDidBecomeActiveObserver)
+        }
+
+        if let appearanceThemeObserver {
+            DistributedNotificationCenter.default().removeObserver(appearanceThemeObserver)
+        }
     }
 
     private func wireActions() {
@@ -137,5 +148,34 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.hotKeyManager.update(hotKey: hotKey)
             }
             .store(in: &cancellables)
+    }
+
+    private func bindAppearanceChanges() {
+        appearanceDidBecomeActiveObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification,
+            object: NSApp,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.refreshAppearance()
+            }
+        }
+
+        appearanceThemeObserver = DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("AppleInterfaceThemeChangedNotification"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.refreshAppearance()
+            }
+        }
+    }
+
+    private func refreshAppearance() {
+        let appearance = SystemAppearanceResolver.currentAppearance()
+        NSApp.appearance = appearance
+        panelController?.refreshAppearance(appearance: appearance)
+        settingsWindowController?.refreshAppearance(appearance: appearance)
     }
 }

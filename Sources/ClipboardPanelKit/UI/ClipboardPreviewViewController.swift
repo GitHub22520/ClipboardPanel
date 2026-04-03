@@ -31,7 +31,11 @@ final class ClipboardPreviewViewController: NSViewController {
     }
 
     override func loadView() {
-        view = HoverTrackingView(frame: NSRect(x: 0, y: 0, width: Layout.width, height: Layout.height))
+        let rootView = HoverTrackingView(frame: NSRect(x: 0, y: 0, width: Layout.width, height: Layout.height))
+        rootView.onAppearanceChanged = { [weak self] in
+            self?.refreshAppearance()
+        }
+        view = rootView
         buildView()
     }
 
@@ -39,7 +43,6 @@ final class ClipboardPreviewViewController: NSViewController {
         guard let rootView = view as? HoverTrackingView else { return }
 
         rootView.wantsLayer = true
-        rootView.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
         rootView.layer?.cornerRadius = 14
         rootView.onPointerEntered = { [weak self] in self?.onPointerEntered?() }
         rootView.onPointerExited = { [weak self] in self?.onPointerExited?() }
@@ -99,6 +102,7 @@ final class ClipboardPreviewViewController: NSViewController {
             contentView.bottomAnchor.constraint(equalTo: contentContainer.bottomAnchor)
         ])
 
+        applyAppearance()
         preferredContentSize = NSSize(width: Layout.width, height: Layout.height)
     }
 
@@ -201,14 +205,36 @@ final class ClipboardPreviewViewController: NSViewController {
             height: floor(imageSize.height * scale)
         )
     }
+
+    private func applyAppearance() {
+        titleField.textColor = .labelColor
+        subtitleField.textColor = .secondaryLabelColor
+    }
+
+    private func refreshAppearance() {
+        applyAppearance()
+        view.needsDisplay = true
+    }
 }
 
 @MainActor
 private final class HoverTrackingView: NSView {
     var onPointerEntered: (() -> Void)?
     var onPointerExited: (() -> Void)?
+    var onAppearanceChanged: (() -> Void)?
 
     private var trackingAreaRef: NSTrackingArea?
+
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        guard let layer else { return }
+        var backgroundColor = NSColor.windowBackgroundColor.cgColor
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            backgroundColor = NSColor.windowBackgroundColor.cgColor
+        }
+        layer.backgroundColor = backgroundColor
+    }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
@@ -233,5 +259,11 @@ private final class HoverTrackingView: NSView {
 
     override func mouseExited(with event: NSEvent) {
         onPointerExited?()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
+        onAppearanceChanged?()
     }
 }

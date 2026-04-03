@@ -28,6 +28,7 @@ final class ClipboardItemCellView: NSTableCellView {
         wantsLayer = true
 
         titleField.font = .systemFont(ofSize: 13, weight: .medium)
+        titleField.textColor = .labelColor
         titleField.lineBreakMode = .byTruncatingTail
         titleField.maximumNumberOfLines = 1
 
@@ -49,6 +50,13 @@ final class ClipboardItemCellView: NSTableCellView {
             stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
             stack.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
+
+        applyAppearance()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        applyAppearance()
     }
 
     override func updateTrackingAreas() {
@@ -74,6 +82,11 @@ final class ClipboardItemCellView: NSTableCellView {
 
     override func mouseExited(with event: NSEvent) {
         onHoverChanged?(false)
+    }
+
+    private func applyAppearance() {
+        titleField.textColor = .labelColor
+        subtitleField.textColor = .secondaryLabelColor
     }
 
     private static func subtitle(for item: ClipboardItem) -> String {

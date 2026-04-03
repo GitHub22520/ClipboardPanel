@@ -37,6 +37,8 @@ public final class ClipboardPanelController: NSWindowController, NSWindowDelegat
         panel.level = .statusBar
         panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         panel.hidesOnDeactivate = false
+        panel.isOpaque = false
+        panel.backgroundColor = .windowBackgroundColor
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
         panel.standardWindowButton(.zoomButton)?.isHidden = true
@@ -73,10 +75,21 @@ public final class ClipboardPanelController: NSWindowController, NSWindowDelegat
         }
     }
 
+    public func refreshAppearance(appearance: NSAppearance? = nil) {
+        guard let panel = window else { return }
+        let resolvedAppearance = appearance ?? SystemAppearanceResolver.currentAppearance()
+        panel.appearance = resolvedAppearance
+        panel.backgroundColor = .windowBackgroundColor
+        contentController.refreshAppearance()
+        panel.invalidateShadow()
+        panel.displayIfNeeded()
+    }
+
     public func showPanel() {
         guard let panel = window else { return }
 
         panel.alphaValue = 0
+        refreshAppearance()
 
         let anchorPoint = anchorResolver.preferredAnchorPoint(fallbackMouseLocation: NSEvent.mouseLocation)
         let frame = positioner.frame(for: panelSize, near: anchorPoint)
@@ -84,6 +97,7 @@ public final class ClipboardPanelController: NSWindowController, NSWindowDelegat
 
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
+        refreshAppearance()
         panel.alphaValue = 1
         isPanelPresented = true
         contentController.prepareForPresentation()
