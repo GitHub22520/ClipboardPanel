@@ -3,6 +3,7 @@ import SwiftUI
 public struct SettingsView: View {
     private enum SettingsTab: String, CaseIterable, Identifiable {
         case general
+        case privacy
         case hotKey
         case maintenance
 
@@ -12,6 +13,8 @@ public struct SettingsView: View {
             switch self {
             case .general:
                 return "基础设置"
+            case .privacy:
+                return "隐私与安全"
             case .hotKey:
                 return "全局热键"
             case .maintenance:
@@ -23,6 +26,8 @@ public struct SettingsView: View {
             switch self {
             case .general:
                 return "slider.horizontal.3"
+            case .privacy:
+                return "lock.shield"
             case .hotKey:
                 return "keyboard"
             case .maintenance:
@@ -96,6 +101,8 @@ public struct SettingsView: View {
         switch selectedTab {
         case .general:
             generalSettingsView
+        case .privacy:
+            privacySettingsView
         case .hotKey:
             hotKeySettingsView
         case .maintenance:
@@ -160,6 +167,57 @@ public struct SettingsView: View {
                         .labelsHidden()
                         .pickerStyle(.radioGroup)
                     }
+                }
+            }
+        }
+    }
+
+    private var privacySettingsView: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            settingsCard(title: "隐私与安全", description: "控制历史是否落盘、何时自动过期，以及是否跳过疑似敏感文本。") {
+                VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("历史存储方式")
+                            .font(.system(size: 14, weight: .medium))
+                        Picker("历史存储方式", selection: $settingsStore.storageMode) {
+                            ForEach(ClipboardStorageMode.allCases) { mode in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(mode.title)
+                                    Text(mode.detail)
+                                }
+                                .tag(mode)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.radioGroup)
+                    }
+
+                    Divider()
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("自动过期")
+                            .font(.system(size: 14, weight: .medium))
+                        Picker("自动过期", selection: $settingsStore.retentionPolicy) {
+                            ForEach(ClipboardRetentionPolicy.allCases) { policy in
+                                Text(policy.title).tag(policy)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        .frame(width: 180)
+                    }
+
+                    Divider()
+
+                    Toggle(isOn: $settingsStore.filtersSensitiveText) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("跳过疑似敏感文本")
+                                .font(.system(size: 14, weight: .medium))
+                            Text("默认会忽略私钥、JWT、常见 Token / Secret / Password 格式，降低误存风险。")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .toggleStyle(.switch)
                 }
             }
         }

@@ -37,11 +37,17 @@ final class AppSettingsStoreTests: XCTestCase {
         store.maxHistoryItems = 20
         store.captureMode = .richText
         store.hotKey = HotKeyConfiguration(keyCode: 40, carbonModifiers: 256)
+        store.storageMode = .memoryOnly
+        store.retentionPolicy = .oneHour
+        store.filtersSensitiveText = false
         store.reset()
 
         XCTAssertEqual(store.maxHistoryItems, 10)
         XCTAssertEqual(store.captureMode, .plainText)
         XCTAssertEqual(store.hotKey, .default)
+        XCTAssertEqual(store.storageMode, .persistent)
+        XCTAssertEqual(store.retentionPolicy, .never)
+        XCTAssertEqual(store.filtersSensitiveText, true)
     }
 
     func testHotKeyIsPersisted() {
@@ -53,6 +59,20 @@ final class AppSettingsStoreTests: XCTestCase {
 
         let restored = AppSettingsStore(defaults: defaults)
         XCTAssertEqual(restored.hotKey, hotKey)
+    }
+
+    func testPrivacySettingsArePersisted() {
+        let defaults = makeDefaults()
+        let store = AppSettingsStore(defaults: defaults)
+
+        store.storageMode = .memoryOnly
+        store.retentionPolicy = .oneDay
+        store.filtersSensitiveText = false
+
+        let restored = AppSettingsStore(defaults: defaults)
+        XCTAssertEqual(restored.storageMode, .memoryOnly)
+        XCTAssertEqual(restored.retentionPolicy, .oneDay)
+        XCTAssertFalse(restored.filtersSensitiveText)
     }
 
     private func makeDefaults() -> UserDefaults {

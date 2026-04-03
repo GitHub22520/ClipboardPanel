@@ -7,6 +7,7 @@ public final class ClipboardMonitor: ClipboardMonitoring {
     private let provider: ClipboardProviding
     private let historyStore: ClipboardHistoryStore
     private let settingsStore: AppSettingsStore
+    private let sensitiveContentEvaluator: SensitiveContentEvaluator
     private let pollingInterval: TimeInterval
 
     private var timer: Timer?
@@ -17,12 +18,14 @@ public final class ClipboardMonitor: ClipboardMonitoring {
         provider: ClipboardProviding,
         historyStore: ClipboardHistoryStore,
         settingsStore: AppSettingsStore,
+        sensitiveContentEvaluator: SensitiveContentEvaluator = SensitiveContentEvaluator(),
         pollingInterval: TimeInterval = 0.4
     ) {
         self.pasteboard = pasteboard
         self.provider = provider
         self.historyStore = historyStore
         self.settingsStore = settingsStore
+        self.sensitiveContentEvaluator = sensitiveContentEvaluator
         self.pollingInterval = pollingInterval
         self.lastChangeCount = pasteboard.changeCount
     }
@@ -50,12 +53,17 @@ public final class ClipboardMonitor: ClipboardMonitoring {
     }
 
     public func captureCurrentContentsIfNeeded() {
+        historyStore.pruneExpiredItems()
+
         let currentChangeCount = pasteboard.changeCount
         guard currentChangeCount != lastChangeCount else { return }
 
         lastChangeCount = currentChangeCount
 
         guard let item = provider.captureCurrentItem(mode: settingsStore.captureMode) else { return }
+        guard sensitiveContentEvaluator.shouldStore(item: item, filteringEnabled: settingsStore.filtersSensitiveText) else {
+            return
+        }
         historyStore.add(item)
         historyStore.updateLimit(settingsStore.maxHistoryItems)
     }

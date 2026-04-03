@@ -13,16 +13,29 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private var panelController: ClipboardPanelController!
     private var settingsWindowController: SettingsWindowController!
     private var statusItemController: StatusItemController!
+    private var singleInstanceController: SingleInstanceController!
+    private let sensitiveContentEvaluator = SensitiveContentEvaluator()
     private var cancellables = Set<AnyCancellable>()
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
+        singleInstanceController = SingleInstanceController()
+        guard singleInstanceController.acquireOrActivateExisting() else {
+            NSApp.terminate(nil)
+            return
+        }
+
         settingsStore = AppSettingsStore()
-        historyStore = ClipboardHistoryStore(initialLimit: settingsStore.maxHistoryItems)
+        historyStore = ClipboardHistoryStore(
+            storageMode: settingsStore.storageMode,
+            retentionPolicy: settingsStore.retentionPolicy,
+            initialLimit: settingsStore.maxHistoryItems
+        )
         pasteboardService = PasteboardService()
         clipboardMonitor = ClipboardMonitor(
             provider: pasteboardService,
             historyStore: historyStore,
-            settingsStore: settingsStore
+            settingsStore: settingsStore,
+            sensitiveContentEvaluator: sensitiveContentEvaluator
         )
         hotKeyManager = GlobalHotKeyManager(hotKey: settingsStore.hotKey)
         panelController = ClipboardPanelController(
@@ -34,11 +47,20 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             onClearHistory: { [weak self] in self?.historyStore.clear() }
         )
         statusItemController = StatusItemController()
+        singleInstanceController.onActivationRequest = { [weak self] in
+            self?.panelController.showPanel()
+        }
 
         wireActions()
         bindSettings()
 
-        if let initialItem = pasteboardService.captureCurrentItem(mode: settingsStore.captureMode) {
+        if
+            let initialItem = pasteboardService.captureCurrentItem(mode: settingsStore.captureMode),
+            sensitiveContentEvaluator.shouldStore(
+                item: initialItem,
+                filteringEnabled: settingsStore.filtersSensitiveText
+            )
+        {
             historyStore.add(initialItem)
         }
 
@@ -49,6 +71,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     public func applicationWillTerminate(_ notification: Notification) {
         hotKeyManager.stop()
         clipboardMonitor.stop()
+        singleInstanceController.stop()
     }
 
     private func wireActions() {
@@ -86,6 +109,20 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             .removeDuplicates()
             .sink { [weak self] limit in
                 self?.historyStore.updateLimit(limit)
+            }
+            .store(in: &cancellables)
+
+        settingsStore.$storageMode
+            .removeDuplicates()
+            .sink { [weak self] mode in
+                self?.historyStore.updateStorageMode(mode)
+            }
+            .store(in: &cancellables)
+
+        settingsStore.$retentionPolicy
+            .removeDuplicates()
+            .sink { [weak self] policy in
+                self?.historyStore.updateRetentionPolicy(policy)
             }
             .store(in: &cancellables)
 

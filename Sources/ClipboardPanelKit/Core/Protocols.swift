@@ -1,6 +1,11 @@
 import AppKit
 import Foundation
 
+public protocol ClipboardHistoryPersisting {
+    func loadItems() throws -> [ClipboardItem]
+    func saveItems(_ items: [ClipboardItem]) throws
+}
+
 @MainActor
 public protocol ClipboardProviding: AnyObject {
     func captureCurrentItem(mode: ClipboardCaptureMode) -> ClipboardItem?
