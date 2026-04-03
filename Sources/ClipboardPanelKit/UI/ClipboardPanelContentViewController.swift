@@ -9,8 +9,16 @@ public final class ClipboardPanelContentViewController: NSViewController, NSTabl
     public var onClearAll: (() -> Void)?
 
     private let historyStore: ClipboardHistoryStore
+    private let settingsStore: AppSettingsStore
+    private let previewBuilder = ClipboardPreviewBuilder()
     private var cancellables = Set<AnyCancellable>()
     private var filteredItems: [ClipboardItem] = []
+    private var previewPopover: NSPopover?
+    private var previewHoverWorkItem: DispatchWorkItem?
+    private var previewCloseWorkItem: DispatchWorkItem?
+    private var previewedItemID: UUID?
+    private weak var previewAnchorView: NSView?
+    private var isPointerInsidePreview = false
 
     private let titleLabel = NSTextField(labelWithString: "Clipboard Panel")
     private let subtitleLabel = NSTextField(labelWithString: "回车恢复，Delete 删除，输入即搜索，Esc 关闭")
@@ -21,8 +29,9 @@ public final class ClipboardPanelContentViewController: NSViewController, NSTabl
     private let footerSeparator = NSBox()
     private let clearButton = NSButton(title: "全部清除", target: nil, action: nil)
 
-    public init(historyStore: ClipboardHistoryStore) {
+    public init(historyStore: ClipboardHistoryStore, settingsStore: AppSettingsStore) {
         self.historyStore = historyStore
+        self.settingsStore = settingsStore
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -39,6 +48,11 @@ public final class ClipboardPanelContentViewController: NSViewController, NSTabl
     public override func viewDidAppear() {
         super.viewDidAppear()
         focusPreferredRow()
+    }
+
+    public override func viewWillDisappear() {
+        super.viewWillDisappear()
+        closePreview()
     }
 
     public func prepareForPresentation() {
@@ -78,6 +92,15 @@ public final class ClipboardPanelContentViewController: NSViewController, NSTabl
         }()
 
         cell.configure(with: item)
+        cell.onHoverChanged = { [weak self, weak cell] isHovering in
+            guard let self, let cell else { return }
+
+            if isHovering {
+                self.schedulePreview(for: item, anchoredTo: cell)
+            } else {
+                self.schedulePreviewClose()
+            }
+        }
         return cell
     }
 
@@ -195,6 +218,27 @@ public final class ClipboardPanelContentViewController: NSViewController, NSTabl
                 self?.applyFilter(preservingSelection: self?.selectedItemID())
             }
             .store(in: &cancellables)
+
+        settingsStore.$showsHoverPreview
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] isEnabled in
+                guard let self else { return }
+                if !isEnabled {
+                    self.closePreview()
+                }
+            }
+            .store(in: &cancellables)
+
+        NotificationCenter.default.publisher(
+            for: NSView.boundsDidChangeNotification,
+            object: scrollView.contentView
+        )
+        .receive(on: RunLoop.main)
+        .sink { [weak self] _ in
+            self?.closePreview()
+        }
+        .store(in: &cancellables)
     }
 
     private func updateEmptyState() {
@@ -216,6 +260,7 @@ public final class ClipboardPanelContentViewController: NSViewController, NSTabl
     }
 
     @objc private func handleDoubleClick() {
+        closePreview()
         confirmSelection()
     }
 
@@ -227,10 +272,12 @@ public final class ClipboardPanelContentViewController: NSViewController, NSTabl
     }
 
     @objc private func handleSearchChanged() {
+        closePreview()
         applyFilter(preservingSelection: selectedItemID())
     }
 
     @objc private func handleClearAll() {
+        closePreview()
         onClearAll?()
     }
 
@@ -269,16 +316,96 @@ public final class ClipboardPanelContentViewController: NSViewController, NSTabl
         }
 
         let item = filteredItems[tableView.selectedRow]
+        closePreview()
         historyStore.remove(id: item.id)
     }
 
     private func focusSearchField(prefill text: String?) {
+        closePreview()
         if let text, !text.isEmpty {
             searchField.stringValue += text
             applyFilter(preservingSelection: nil)
         }
 
         view.window?.makeFirstResponder(searchField)
+    }
+
+    private func schedulePreview(for item: ClipboardItem, anchoredTo view: NSView) {
+        guard settingsStore.showsHoverPreview else { return }
+
+        previewHoverWorkItem?.cancel()
+        previewCloseWorkItem?.cancel()
+
+        if previewedItemID == item.id, previewPopover?.isShown == true {
+            previewAnchorView = view
+            return
+        }
+
+        let workItem = DispatchWorkItem { [weak self, weak view] in
+            guard let self, let view else { return }
+            self.showPreview(for: item, anchoredTo: view)
+        }
+
+        previewHoverWorkItem = workItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: workItem)
+    }
+
+    private func schedulePreviewClose() {
+        previewHoverWorkItem?.cancel()
+        previewCloseWorkItem?.cancel()
+
+        let workItem = DispatchWorkItem { [weak self] in
+            guard let self, !self.isPointerInsidePreview else { return }
+            self.closePreview()
+        }
+
+        previewCloseWorkItem = workItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: workItem)
+    }
+
+    private func showPreview(for item: ClipboardItem, anchoredTo view: NSView) {
+        guard settingsStore.showsHoverPreview else { return }
+
+        previewCloseWorkItem?.cancel()
+        isPointerInsidePreview = false
+
+        let content = previewBuilder.makePreviewContent(for: item)
+        let previewController = ClipboardPreviewViewController(item: item, content: content)
+        previewController.onPointerEntered = { [weak self] in
+            self?.previewCloseWorkItem?.cancel()
+            self?.isPointerInsidePreview = true
+        }
+        previewController.onPointerExited = { [weak self] in
+            self?.isPointerInsidePreview = false
+            self?.schedulePreviewClose()
+        }
+
+        let popover = previewPopover ?? {
+            let popover = NSPopover()
+            popover.animates = true
+            popover.behavior = .applicationDefined
+            self.previewPopover = popover
+            return popover
+        }()
+
+        popover.contentViewController = previewController
+
+        if popover.isShown {
+            popover.performClose(nil)
+        }
+
+        popover.show(relativeTo: view.bounds, of: view, preferredEdge: .maxX)
+        previewedItemID = item.id
+        previewAnchorView = view
+    }
+
+    private func closePreview() {
+        previewHoverWorkItem?.cancel()
+        previewCloseWorkItem?.cancel()
+        previewPopover?.performClose(nil)
+        previewedItemID = nil
+        previewAnchorView = nil
+        isPointerInsidePreview = false
     }
 }
 

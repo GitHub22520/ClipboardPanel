@@ -42,6 +42,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         hotKeyManager = GlobalHotKeyManager(hotKey: settingsStore.hotKey)
         panelController = ClipboardPanelController(
             historyStore: historyStore,
+            settingsStore: settingsStore,
             positioner: PanelPositioner(),
             anchorResolver: panelAnchorResolver
         )

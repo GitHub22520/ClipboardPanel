@@ -41,6 +41,7 @@ final class AppSettingsStoreTests: XCTestCase {
         store.retentionPolicy = .oneHour
         store.filtersSensitiveText = false
         store.panelAnchorMode = .textInsertionPoint
+        store.showsHoverPreview = false
         store.reset()
 
         XCTAssertEqual(store.maxHistoryItems, 10)
@@ -50,6 +51,7 @@ final class AppSettingsStoreTests: XCTestCase {
         XCTAssertEqual(store.retentionPolicy, .never)
         XCTAssertEqual(store.filtersSensitiveText, true)
         XCTAssertEqual(store.panelAnchorMode, .mousePointer)
+        XCTAssertTrue(store.showsHoverPreview)
     }
 
     func testHotKeyIsPersisted() {
@@ -71,12 +73,14 @@ final class AppSettingsStoreTests: XCTestCase {
         store.retentionPolicy = .oneDay
         store.filtersSensitiveText = false
         store.panelAnchorMode = .textInsertionPoint
+        store.showsHoverPreview = false
 
         let restored = AppSettingsStore(defaults: defaults)
         XCTAssertEqual(restored.storageMode, .memoryOnly)
         XCTAssertEqual(restored.retentionPolicy, .oneDay)
         XCTAssertFalse(restored.filtersSensitiveText)
         XCTAssertEqual(restored.panelAnchorMode, .textInsertionPoint)
+        XCTAssertFalse(restored.showsHoverPreview)
     }
 
     func testPanelAnchorModeDefaultsToMousePointer() {
@@ -85,6 +89,7 @@ final class AppSettingsStoreTests: XCTestCase {
         let store = AppSettingsStore(defaults: defaults)
 
         XCTAssertEqual(store.panelAnchorMode, .mousePointer)
+        XCTAssertTrue(store.showsHoverPreview)
     }
 
     private func makeDefaults() -> UserDefaults {

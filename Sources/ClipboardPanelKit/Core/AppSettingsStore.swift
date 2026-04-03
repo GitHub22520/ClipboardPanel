@@ -43,6 +43,10 @@ public final class AppSettingsStore: ObservableObject {
         didSet { persist() }
     }
 
+    @Published public var showsHoverPreview: Bool {
+        didSet { persist() }
+    }
+
     public var hotKeyDisplayString: String {
         hotKey.displayString
     }
@@ -55,6 +59,7 @@ public final class AppSettingsStore: ObservableObject {
     private let retentionPolicyKey = "settings.retentionPolicy"
     private let filtersSensitiveTextKey = "settings.filtersSensitiveText"
     private let panelAnchorModeKey = "settings.panelAnchorMode"
+    private let showsHoverPreviewKey = "settings.showsHoverPreview"
 
     public init(
         defaults: UserDefaults = .standard
@@ -114,6 +119,12 @@ public final class AppSettingsStore: ObservableObject {
         } else {
             self.panelAnchorMode = .mousePointer
         }
+
+        if defaults.object(forKey: showsHoverPreviewKey) != nil {
+            self.showsHoverPreview = defaults.bool(forKey: showsHoverPreviewKey)
+        } else {
+            self.showsHoverPreview = true
+        }
     }
 
     public func reset() {
@@ -124,6 +135,7 @@ public final class AppSettingsStore: ObservableObject {
         retentionPolicy = .never
         filtersSensitiveText = true
         panelAnchorMode = .mousePointer
+        showsHoverPreview = true
     }
 
     private func persist() {
@@ -134,6 +146,7 @@ public final class AppSettingsStore: ObservableObject {
         defaults.set(retentionPolicy.rawValue, forKey: retentionPolicyKey)
         defaults.set(filtersSensitiveText, forKey: filtersSensitiveTextKey)
         defaults.set(panelAnchorMode.rawValue, forKey: panelAnchorModeKey)
+        defaults.set(showsHoverPreview, forKey: showsHoverPreviewKey)
     }
 
     private static func clamp(_ value: Int) -> Int {

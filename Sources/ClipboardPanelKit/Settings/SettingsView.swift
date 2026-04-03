@@ -196,6 +196,19 @@ public struct SettingsView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
+
+                    Divider()
+
+                    Toggle(isOn: $settingsStore.showsHoverPreview) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("悬浮预览")
+                                .font(.system(size: 14, weight: .medium))
+                            Text("鼠标短暂停留在某条历史上时，显示一个紧凑的预览弹层。")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .toggleStyle(.switch)
                 }
             }
         }

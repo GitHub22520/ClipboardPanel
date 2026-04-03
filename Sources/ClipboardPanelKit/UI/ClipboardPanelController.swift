@@ -14,10 +14,14 @@ public final class ClipboardPanelController: NSWindowController, NSWindowDelegat
 
     public init(
         historyStore: ClipboardHistoryStore,
+        settingsStore: AppSettingsStore,
         positioner: PanelPositioning,
         anchorResolver: PanelAnchorResolving
     ) {
-        self.contentController = ClipboardPanelContentViewController(historyStore: historyStore)
+        self.contentController = ClipboardPanelContentViewController(
+            historyStore: historyStore,
+            settingsStore: settingsStore
+        )
         self.positioner = positioner
         self.anchorResolver = anchorResolver
 
